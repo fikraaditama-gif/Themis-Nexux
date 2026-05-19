@@ -683,24 +683,45 @@
         if (kPerempuan < 1 && perempuan.length > 0) { kPerempuan = 1; kLaki = kTotal - 1; }
         if (kLaki < 1 && laki.length > 0) { kLaki = 1; kPerempuan = kTotal - 1; }
       }
+      
       function distributeByValue(studentsList, numGroups, groupLabelPrefix) {
         if (numGroups <= 0 || studentsList.length === 0) return [];
         const groups = Array(numGroups).fill().map(() => ({ members: [], totalNilai: 0 }));
         const sorted = [...studentsList].sort((a,b) => b.nilai - a.nilai);
+        
+        const baseSize = Math.floor(sorted.length / numGroups);
+        const remainder = sorted.length % numGroups;
+        const targetSizes = groups.map((_, idx) => idx < remainder ? baseSize + 1 : baseSize);
+
         for (let student of sorted) {
-          let bestIdx = 0;
+          let bestIdx = -1;
           let minAvg = Infinity;
-          for (let i=0; i<groups.length; i++) {
-            const g = groups[i];
-            const avg = g.members.length === 0 ? 0 : g.totalNilai / g.members.length;
-            if (avg < minAvg) {
-              minAvg = avg;
-              bestIdx = i;
+          let minSize = Infinity;
+
+          for (let i = 0; i < groups.length; i++) {
+            if (groups[i].members.length < targetSizes[i]) {
+              if (groups[i].members.length < minSize) {
+                minSize = groups[i].members.length;
+              }
             }
           }
-          groups[bestIdx].members.push(student);
-          groups[bestIdx].totalNilai += student.nilai;
+
+          for (let i = 0; i < groups.length; i++) {
+            if (groups[i].members.length === minSize) {
+              const avg = groups[i].members.length === 0 ? 0 : groups[i].totalNilai / groups[i].members.length;
+              if (avg < minAvg) {
+                minAvg = avg;
+                bestIdx = i;
+              }
+            }
+          }
+
+          if (bestIdx !== -1) {
+            groups[bestIdx].members.push(student);
+            groups[bestIdx].totalNilai += student.nilai;
+          }
         }
+        
         return groups.map((g, idx) => ({
           namaKelompok: `${groupLabelPrefix} ${idx+1}`,
           anggota: g.members,
@@ -783,7 +804,7 @@
       XLSX.writeFile(wb, `kelompok_${Date.now()}.xlsx`);
     }
     
-function handleFileUpload(event) {
+    function handleFileUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
       const ext = file.name.split('.').pop().toLowerCase();
@@ -803,7 +824,6 @@ function handleFileUpload(event) {
           return;
         }
         
-        // Deteksi kolom berdasarkan header
         let headerRowIndex = -1;
         let colNama = -1, colGender = -1, colNilai = -1;
         
